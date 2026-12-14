@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f5132">
+  <meta name="description" content="行動優先、多帳號協作之水利工程監造工地工具箱">
+  <title>水利工程監造工地工具箱</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <!-- 鎖定與連線登入畫面 -->
+  <section id="lockScreen" class="lock-screen">
+    <div class="lock-card">
+      <div class="lock-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="42" height="42">
+            <rect width="48" height="48" rx="12" fill="#0f5132"/>
+            <path d="M8 33 C15 27, 22 39, 29 32 C34 28, 37 31, 40 29 L40 38 C40 40 38 42 36 42 L12 42 C10 42 8 40 8 38 Z" fill="#14b8a6"/>
+            <path d="M13 26 L24 9 L35 26 Z" fill="none" stroke="#fff" stroke-width="2.8" stroke-linejoin="round"/>
+            <line x1="24" y1="16" x2="24" y2="25" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <span class="badge-pill">多帳號協作 PWA｜零機敏前端殼</span>
+          <h1>水利工程監造工地工具箱</h1>
+          <p class="lock-subtitle">現場即時紀錄・多人共同維護・查核前自動彙整</p>
+        </div>
+      </div>
+
+      <div id="serverStatusBanner" class="status-banner info">
+        正在偵測後端連線模式…
+      </div>
+
+      <form id="unlockForm" class="lock-form">
+        <div class="form-group">
+          <label for="backendMode">資料後端連線模式</label>
+          <select id="backendMode">
+            <option value="local">本機多帳號模擬後端（/api/local）</option>
+            <option value="gas">雲端 Google Apps Script 試算表後端</option>
+          </select>
+        </div>
+
+        <div id="gasUrlGroup" class="form-group hidden">
+          <label for="gasUrlInput">Google Apps Script Web App 網址</label>
+          <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/……/exec" autocomplete="off">
+          <small class="help-text">網址僅儲存在本機瀏覽器，不會寫入公開網頁程式碼。</small>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="passcodeInput">案件通行碼</label>
+            <input type="password" id="passcodeInput" placeholder="請輸入專案通行碼" autocomplete="current-password" required>
+          </div>
+          <div class="form-group">
+            <label for="loginRoleSelect">本次作業身分</label>
+            <select id="loginRoleSelect">
+              <option value="計畫主持人／經理">計畫主持人／經理</option>
+              <option value="主任監造工程師">主任監造工程師</option>
+              <option value="現場監造工程師 A" selected>現場監造工程師 A</option>
+              <option value="現場監造工程師 B">現場監造工程師 B</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="localHintBox" class="hint-box hidden"></div>
+        <div id="loginErrorBox" class="error-box hidden"></div>
+
+        <button type="submit" id="unlockBtn" class="btn btn-primary btn-lg btn-block">
+          驗證通行碼並載入案件資料
+        </button>
+
+        <button type="button" id="offlineResumeBtn" class="btn btn-outline btn-block hidden">
+          使用本機離線快取繼續瀏覽
+        </button>
+      </form>
+
+      <div class="lock-footer">
+        <span>設計原則：前端網頁不含任何案件機敏資料；所有真實紀錄、圖說與照片皆經通行碼驗證後由私有後端即時載入。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主應用介面 -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- 桌機左側導覽欄 -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="brand-mini-icon">監</div>
+          <div class="sidebar-brand-text">
+            <div id="sidebarCompany" class="brand-company">工程監造團隊</div>
+            <div id="sidebarProject" class="brand-project">載入中…</div>
+          </div>
+        </div>
+        <div class="role-switcher-box">
+          <label for="sidebarRoleSelect">目前作業身分（可切換體驗多人維護）</label>
+          <select id="sidebarRoleSelect"></select>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav" aria-label="主模組導覽"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-indicator" id="sidebarSyncStatus">
+          <span class="dot dot-ok"></span>
+          <span class="sync-text">已連線同步</span>
+        </div>
+        <div class="sidebar-actions">
+          <button type="button" class="btn btn-sm btn-ghost-light" id="sidebarSyncBtn">立即同步</button>
+          <button type="button" class="btn btn-sm btn-ghost-light" id="sidebarLogoutBtn">鎖定登出</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右側主工作區 -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-title-wrap">
+            <h2 id="pageTitle">案件總覽</h2>
+            <span id="topbarProjectBadge" class="topbar-project-badge"></span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <select id="mobileRoleSelect" class="mobile-role-select" aria-label="切換作業身分"></select>
+          <button type="button" id="queueSyncBtn" class="btn btn-sm btn-warn hidden">
+            待同步 <span id="queueCount">0</span>
+          </button>
+          <button type="button" id="topbarSyncBtn" class="btn btn-sm btn-outline" title="重新向後端拉取最新資料">
+            <span id="syncDot" class="dot dot-ok"></span> 同步
+          </button>
+          <button type="button" id="topbarLogoutBtn" class="btn btn-sm btn-ghost mobile-only" title="鎖定登出">登出</button>
+        </div>
+      </header>
+
+      <main id="mainContent" class="main-content" tabindex="-1"></main>
+    </div>
+
+    <!-- 手機底部 7 模組快速切換列 -->
+    <nav class="bottom-nav" id="bottomNav" aria-label="行動端模組切換"></nav>
+  </div>
+
+  <!-- 通用 Modal -->
+  <div id="modalOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modalDialog">
+      <div class="modal-header">
+        <h3 id="modalTitle">視窗標題</h3>
+        <button type="button" class="icon-close" id="modalCloseBtn" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 圖片燈箱 -->
+  <div id="lightboxOverlay" class="lightbox-overlay hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-toolbar">
+      <div id="lightboxCaption" class="lightbox-caption"></div>
+      <div class="lightbox-controls">
+        <button type="button" class="btn btn-sm btn-ghost-light" id="lbZoomOut">－</button>
+        <button type="button" class="btn btn-sm btn-ghost-light" id="lbReset">100%</button>
+        <button type="button" class="btn btn-sm btn-ghost-light" id="lbZoomIn">＋</button>
+        <button type="button" class="btn btn-sm btn-danger" id="lbClose">關閉 ×</button>
+      </div>
+    </div>
+    <div class="lightbox-stage" id="lightboxStage">
+      <img id="lightboxImg" src="" alt="檢視原圖">
+    </div>
+  </div>
+
+  <!-- A4 列印預覽視窗 -->
+  <div id="printPreviewOverlay" class="print-overlay hidden" role="dialog" aria-modal="true">
+    <div class="print-toolbar">
+      <div>
+        <strong id="printDocTitle">A4 報表列印預覽</strong>
+        <span class="print-hint">提示：點擊右側「列印／另存 PDF」，目標印表機選「另存為 PDF」、邊界設「預設」即可輸出正式 A4 檔案。</span>
+      </div>
+      <div class="print-toolbar-actions">
+        <button type="button" class="btn btn-primary" id="doPrintBtn">🖨️ 列印／另存 PDF</button>
+        <button type="button" class="btn btn-outline" id="closePrintBtn">關閉預覽</button>
+      </div>
+    </div>
+    <div class="print-scroll-area">
+      <div id="printPaperPreview" class="a4-preview-sheet"></div>
+    </div>
+  </div>
+
+  <!-- 實際列印掛載點 -->
+  <div id="printMount" class="print-only-mount"></div>
+
+  <!-- Toast 通知 -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="./js/api.js"></script>
+  <script src="./js/calculators.js"></script>
+  <script src="./js/exporters.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

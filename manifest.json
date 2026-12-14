@@ -1,0 +1,18 @@
+{
+  "name": "水利工程監造工地工具箱",
+  "short_name": "監造工具箱",
+  "description": "行動優先、多帳號共同維護之水利工程現場監造與查核彙整工具箱（通用前端殼）",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#0f5132",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
